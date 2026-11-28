@@ -1,0 +1,89 @@
+### Late-slash demo (REST Client format, e.g. VS Code REST Client / JetBrains HTTP Client)
+### Base URL: http://127.0.0.1:8000
+
+### 1. advance to block 10 and stake 10000 units
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 10}
+
+###
+POST {{baseUrl}}/stakes
+Content-Type: application/json
+
+{"amount": 10000}
+
+### 2. block 12: validator fault (nothing submitted yet)
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 12}
+
+### 3. block 13: partial unstake of 4000 (payable at block 18)
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 13}
+
+###
+POST {{baseUrl}}/unstakes
+Content-Type: application/json
+
+{"stake_id": 1, "amount": 4000}
+
+### 4. block 14: LATE slash registration, 10% of the fault-block staked balance
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 14}
+
+###
+POST {{baseUrl}}/slashes
+Content-Type: application/json
+
+{"slash_uid": "SL-001", "fault_block": 12, "percent": 10}
+
+### 5. ticket now shows pending_pay 3000 (1000 principal clawed while waiting)
+GET {{baseUrl}}/unstakes/1
+
+### 6. block 17: early payout rejected, balances unchanged
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 17}
+
+###
+POST {{baseUrl}}/unstakes/1/pay
+
+### 7. block 18: payout of the reduced 3000, single use
+POST {{baseUrl}}/blocks/advance
+Content-Type: application/json
+
+{"to_block": 18}
+
+###
+POST {{baseUrl}}/unstakes/1/pay
+
+### 8. second payout rejected (409)
+POST {{baseUrl}}/unstakes/1/pay
+
+### 9. same slash re-reported verbatim -> cached original result
+POST {{baseUrl}}/slashes
+Content-Type: application/json
+
+{"slash_uid": "SL-001", "fault_block": 12, "percent": 10}
+
+### 10. same number, changed content -> rejected (409)
+POST {{baseUrl}}/slashes
+Content-Type: application/json
+
+{"slash_uid": "SL-001", "fault_block": 12, "percent": 20}
+
+### 11. outside fault+1..fault+5 window -> rejected (400)
+POST {{baseUrl}}/slashes
+Content-Type: application/json
+
+{"slash_uid": "SL-LATE", "fault_block": 12, "percent": 10}
+
+### 12. final ledger
+GET {{baseUrl}}/state

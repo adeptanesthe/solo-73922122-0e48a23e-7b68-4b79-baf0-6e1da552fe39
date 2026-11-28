@@ -1,0 +1,15 @@
+services:
+  settlement-api:
+    build: .
+    image: offline-settlement-api:1.0.0
+    container_name: offline-settlement-api
+    ports:
+      - "8000:8000"
+    environment:
+      SETTLEMENT_DB: /data/settlement.db
+    volumes:
+      - settlement-data:/data
+    restart: unless-stopped
+
+volumes:
+  settlement-data:
